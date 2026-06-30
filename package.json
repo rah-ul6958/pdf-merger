@@ -1,0 +1,24 @@
+{
+  "name": "pdftools-pro",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Professional PDF tools suite - Merge, Split, Compress, Convert and more",
+  "scripts": {
+    "dev": "concurrently \"npm run dev:server\" \"npm run dev:client\"",
+    "dev:server": "cd server && npm run dev",
+    "dev:client": "cd client && npm run dev",
+    "build": "cd server && npm run build && cd ../client && npm run build",
+    "install:all": "npm install && cd server && npm install && cd ../client && npm install",
+    "db:generate": "cd server && npx prisma generate",
+    "db:push": "cd server && npx prisma db push",
+    "db:migrate": "cd server && npx prisma migrate dev",
+    "db:seed": "cd server && npx prisma db seed",
+    "clean": "rimraf server/dist client/.next node_modules"
+  },
+  "keywords": ["pdf", "merge", "split", "compress", "convert", "tools"],
+  "license": "MIT",
+  "devDependencies": {
+    "concurrently": "^8.2.2",
+    "rimraf": "^5.0.5"
+  }
+}

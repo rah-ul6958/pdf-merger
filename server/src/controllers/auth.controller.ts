@@ -116,12 +116,12 @@ export class AuthController {
       throw new AppError('User with this email already exists', 400);
     }
 
-    const code = await emailService.sendOtp(email, 'register');
+    await emailService.sendOtp(email, 'register');
 
     res.json({
       success: true,
-      message: `OTP sent to ${email}. Check server console for the code.`,
-      data: { email, otp: code }, // Include OTP in response for dev convenience
+      message: `OTP sent to ${email}`,
+      data: { email },
     });
   }
 
@@ -204,12 +204,12 @@ export class AuthController {
       throw new AppError('Invalid email or password', 401);
     }
 
-    const code = await emailService.sendOtp(email, 'login');
+    await emailService.sendOtp(email, 'login');
 
     res.json({
       success: true,
-      message: `OTP sent to ${email}. Check server console for the code.`,
-      data: { email, otp: code }, // Include OTP in response for dev convenience
+      message: `OTP sent to ${email}`,
+      data: { email },
     });
   }
 

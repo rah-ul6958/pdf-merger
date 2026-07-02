@@ -33,21 +33,7 @@ export default function LoginPage() {
   const [otpSent, setOtpSent] = useState(false);
   const [countdown, setCountdown] = useState(0);
   const [googleLoading, setGoogleLoading] = useState(false);
-
-  useEffect(() => {
-    const script = document.createElement("script");
-    script.src = "https://accounts.google.com/gsi/client";
-    script.async = true;
-    script.onload = () => {
-      if (window.google) {
-        window.google.accounts.id.initialize({
-          client_id: process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || "",
-          callback: handleGoogleCallback,
-        });
-      }
-    };
-    document.body.appendChild(script);
-  }, []);
+  const googleCallbackRef = useRef<any>(null);
 
   useEffect(() => {
     if (countdown <= 0) return;
@@ -63,12 +49,37 @@ export default function LoginPage() {
       useAuthStore.getState().setUser(res.data.user);
       toast.success("Welcome!");
       router.push("/dashboard");
-    } catch {
-      toast.error("Google login failed");
+    } catch (err: any) {
+      const msg = err?.response?.data?.message || "Google login failed";
+      toast.error(msg);
     } finally {
       setGoogleLoading(false);
     }
   }, [router]);
+
+  useEffect(() => {
+    googleCallbackRef.current = handleGoogleCallback;
+  }, [handleGoogleCallback]);
+
+  useEffect(() => {
+    const script = document.createElement("script");
+    script.src = "https://accounts.google.com/gsi/client";
+    script.async = true;
+    script.onload = () => {
+      if (window.google) {
+        const clientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
+        if (clientId && !clientId.includes("your-google-client-id")) {
+          window.google.accounts.id.initialize({
+            client_id: clientId,
+            callback: (response: any) => {
+              googleCallbackRef.current?.(response);
+            },
+          });
+        }
+      }
+    };
+    document.body.appendChild(script);
+  }, []);
 
   const handleCredentialsSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -170,13 +181,17 @@ export default function LoginPage() {
   const handleGoogleClick = () => {
     const clientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
     if (!clientId || clientId.includes("your-google-client-id")) {
-      toast.error("Google login not configured. Add a real Google Client ID to .env.local");
+      toast.error("Google login not configured. Add a Google Client ID to .env.local");
       return;
     }
-    if (window.google) {
-      window.google.accounts.id.prompt();
+    if (window.google?.accounts?.id) {
+      window.google.accounts.id.prompt((notification: any) => {
+        if (notification.getMomentType() === "display_none") {
+          toast.error("No Google accounts available. Make sure you are signed into a Google account in your browser.");
+        }
+      });
     } else {
-      toast.error("Google library still loading");
+      toast.error("Google library still loading. Please try again.");
     }
   };
 

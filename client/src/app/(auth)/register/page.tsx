@@ -51,23 +51,9 @@ export default function RegisterPage() {
   const otpRefs = useRef<(HTMLInputElement | null)[]>([]);
   const [countdown, setCountdown] = useState(0);
   const [googleLoading, setGoogleLoading] = useState(false);
+  const googleCallbackRef = useRef<any>(null);
 
   const passwordStrength = useMemo(() => getPasswordStrength(password), [password]);
-
-  useEffect(() => {
-    const script = document.createElement("script");
-    script.src = "https://accounts.google.com/gsi/client";
-    script.async = true;
-    script.onload = () => {
-      if (window.google) {
-        window.google.accounts.id.initialize({
-          client_id: process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || "",
-          callback: handleGoogleCallback,
-        });
-      }
-    };
-    document.body.appendChild(script);
-  }, []);
 
   useEffect(() => {
     if (countdown <= 0) return;
@@ -83,12 +69,37 @@ export default function RegisterPage() {
       useAuthStore.getState().setUser(res.data.user);
       toast.success("Welcome!");
       router.push("/dashboard");
-    } catch {
-      toast.error("Google signup failed");
+    } catch (err: any) {
+      const msg = err?.response?.data?.message || "Google signup failed";
+      toast.error(msg);
     } finally {
       setGoogleLoading(false);
     }
   }, [router]);
+
+  useEffect(() => {
+    googleCallbackRef.current = handleGoogleCallback;
+  }, [handleGoogleCallback]);
+
+  useEffect(() => {
+    const script = document.createElement("script");
+    script.src = "https://accounts.google.com/gsi/client";
+    script.async = true;
+    script.onload = () => {
+      if (window.google) {
+        const clientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
+        if (clientId && !clientId.includes("your-google-client-id")) {
+          window.google.accounts.id.initialize({
+            client_id: clientId,
+            callback: (response: any) => {
+              googleCallbackRef.current?.(response);
+            },
+          });
+        }
+      }
+    };
+    document.body.appendChild(script);
+  }, []);
 
   const handleCredentialsSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -203,14 +214,19 @@ export default function RegisterPage() {
   };
 
   const handleGoogleClick = () => {
-    if (!process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID) {
-      toast.error("Google login not configured");
+    const clientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
+    if (!clientId || clientId.includes("your-google-client-id")) {
+      toast.error("Google login not configured. Add a Google Client ID to .env.local");
       return;
     }
-    if (window.google) {
-      window.google.accounts.id.prompt();
+    if (window.google?.accounts?.id) {
+      window.google.accounts.id.prompt((notification: any) => {
+        if (notification.getMomentType() === "display_none") {
+          toast.error("No Google accounts available. Make sure you are signed into a Google account in your browser.");
+        }
+      });
     } else {
-      toast.error("Google library still loading");
+      toast.error("Google library still loading. Please try again.");
     }
   };
 
